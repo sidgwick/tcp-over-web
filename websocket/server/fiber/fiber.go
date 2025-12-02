@@ -37,7 +37,7 @@ func ProxyWebsocketRegister(ctx context.Context, app fiber.Router) {
 		}
 
 		logger.Info().Msgf("Connected to TCP: %s", target)
-		_ = utils.NewBidirConnection(tcpConn, c, 0).Run()
+		_ = utils.NewBidirConnection("", tcpConn, c, 0).Run()
 		logger.Info().Msgf("Client disconnected", target)
 	}))
 }

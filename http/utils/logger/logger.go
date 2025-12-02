@@ -29,7 +29,7 @@ func InitLogger() {
 	multiWriter := zerolog.MultiLevelWriter(consoleWriter, fileWriter)
 
 	// 4. 将组合后的 multiWriter 设置为全局 Logger 的输出目标
-	logger = zerolog.New(multiWriter).With().CallerWithSkipFrameCount(1).Timestamp().Logger()
+	logger = zerolog.New(multiWriter).With().CallerWithSkipFrameCount(2).Timestamp().Logger()
 
 	logger.Info()
 }

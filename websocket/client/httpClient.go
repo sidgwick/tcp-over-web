@@ -59,7 +59,9 @@ func main() {
 					cfg.Url = appCfg.Url
 				}
 
-				_ = serving(ctx, cfg)
+				err = serving(ctx, cfg)
+				logger.Error().Err(err).Str("target", cfg.Target).Msgf("local proxy server exited")
+
 				time.Sleep(3 * time.Second)
 			}
 		}(proxyCfg)
@@ -71,7 +73,7 @@ func main() {
 }
 
 func serving(ctx context.Context, cfg *config) error {
-	logger.Info().Msgf("proxy client starting")
+	logger.Info().Str("target", cfg.Target).Msgf("proxy client starting")
 
 	wsServer := cfg.Url
 	tcpConnection, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.Port))
@@ -83,23 +85,23 @@ func serving(ctx context.Context, cfg *config) error {
 		_ = tcpConnection.Close()
 	}()
 
-	logger.Info().Msgf("proxy client listen at :%d", cfg.Port)
+	logger.Info().Str("target", cfg.Target).Msgf("proxy client listen at :%d", cfg.Port)
 
 	for {
 		tcpConn, err := tcpConnection.Accept()
 		if err != nil {
-			logger.Error().Err(err).Msgf("Error: could not accept the connection")
+			logger.Error().Err(err).Str("target", cfg.Target).Msgf("Error: could not accept the connection")
 			continue
 		}
 
 		wsConn, err := createWsConnection(wsServer, cfg.Target, tcpConn.RemoteAddr().String())
 		if err != nil || wsConn == nil {
-			logger.Error().Err(err).Msgf("%s - Error while dialing %s", tcpConn.RemoteAddr(), wsServer)
+			logger.Error().Err(err).Str("target", cfg.Target).Msgf("%s - Error while dialing %s", tcpConn.RemoteAddr(), wsServer)
 			_ = tcpConn.Close()
 			continue
 		}
 
-		b := utils.NewBidirConnection(tcpConn, wsConn, time.Second*10)
+		b := utils.NewBidirConnection(cfg.Target, tcpConn, wsConn, time.Second*10)
 		go func() {
 			_ = b.Run()
 		}()
@@ -114,7 +116,7 @@ func createWsConnection(proxyServerUrl, targetServer, localRemoteAddr string) (w
 			return
 		}
 
-		logger.Info().Msgf("%s - Connecting to %s", localRemoteAddr, wsURL)
+		logger.Info().Str("target", targetServer).Msgf("%s - Connecting to %s", localRemoteAddr, wsURL)
 		var httpResponse *http.Response
 
 		headers := http.Header{}
@@ -125,7 +127,7 @@ func createWsConnection(proxyServerUrl, targetServer, localRemoteAddr string) (w
 			switch httpResponse.StatusCode {
 			case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
 				proxyServerUrl = httpResponse.Header.Get("Location")
-				logger.Info().Msgf("%s - Redirect to %s", localRemoteAddr, proxyServerUrl)
+				logger.Info().Str("target", targetServer).Msgf("%s - Redirect to %s", localRemoteAddr, proxyServerUrl)
 				continue
 			}
 		}
